@@ -7,10 +7,11 @@ export function homeFor(user) {
 }
 
 export function roleLabel(role) {
-  if (role === "hospital_admin") return "Hospital";
+  if (role === "hospital_admin") return "Provider";
   if (role === "admin") return "Platform admin";
   if (role === "subadmin") return "Subadmin";
-  if (role === "doctor") return "Hospital";
+  if (role === "doctor") return "Provider";
+  if (role === "translator") return "Interpreter";
   if (!role) return "";
   return role.replaceAll("_", " ");
 }

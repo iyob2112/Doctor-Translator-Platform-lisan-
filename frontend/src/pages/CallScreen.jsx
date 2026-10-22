@@ -7,9 +7,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useSocket } from "../hooks/useSocket.js";
 import { attachRemoteStream, useCall } from "../hooks/useCall.js";
 import CallControls from "../components/CallControls.jsx";
-import RatingModal from "../components/RatingModal.jsx";
 import TransferModal from "../components/TransferModal.jsx";
-import PreCallCheckModal from "../components/PreCallCheckModal.jsx";
 import DailyRoom from "../components/DailyRoom.jsx";
 import CallChat from "../components/CallChat.jsx";
 import TranslatorCallDesk from "../components/TranslatorCallDesk.jsx";
@@ -254,7 +252,6 @@ export default function CallScreen() {
   const [handingOff, setHandingOff] = useState(false);
   const [error, setError] = useState("");
   const [callNotice, setCallNotice] = useState("");
-  const [rateOpen, setRateOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [callConfig, setCallConfig] = useState(null);
@@ -269,7 +266,8 @@ export default function CallScreen() {
   const watchOnly = isWatchOnly(user);
   const isClinic = isClinicSide(user);
   const isTranslatorRole = user.role === "translator";
-  const [precallReady, setPrecallReady] = useState(() => watchOnly);
+  // Device test is available anytime from the top bar — not before joining a call.
+  const [precallReady] = useState(true);
   const chatOpenRef = useRef(false);
   const messageIdsRef = useRef(new Set());
   // Translator chat lives in the desk workspace — treat that tab as "open".
@@ -540,7 +538,7 @@ export default function CallScreen() {
     }
   }, [session, user.id, user.role]);
 
-  async function finish(promptRating) {
+  async function finish() {
     if (watchOnly) {
       leaveRoom();
       return;
@@ -558,10 +556,6 @@ export default function CallScreen() {
       await api.post(`/sessions/${id}/end`);
     } catch {
       /* already ended */
-    }
-    if (isClinic && promptRating) {
-      setRateOpen(true);
-      return;
     }
     navigate(homeFor(user));
   }
@@ -651,22 +645,6 @@ export default function CallScreen() {
           <span className="h-3 w-3 animate-ping rounded-full bg-brand-400" />
           Joining call…
         </div>
-      </div>
-    );
-  }
-
-  if (!watchOnly && !precallReady) {
-    return (
-      <div className="relative min-h-screen bg-ink">
-        <PreCallCheckModal
-          open
-          voiceOnly={session.callMode === "voice"}
-          onReady={() => setPrecallReady(true)}
-          onCancel={() => {
-            releaseCallMedia();
-            navigate(homeFor(user));
-          }}
-        />
       </div>
     );
   }
@@ -765,7 +743,7 @@ export default function CallScreen() {
       canTransfer={isClinic}
       onMute={handleMute}
       onCamera={handleCamera}
-      onEnd={() => finish(true)}
+      onEnd={() => finish()}
       onTransfer={() => setTransferOpen(true)}
       onToggleNotes={() => {
         setNotesOpen((v) => !v);
@@ -944,15 +922,6 @@ export default function CallScreen() {
           onSubmit={transfer}
           onCancel={() => setTransferOpen(false)}
         />
-
-        <RatingModal
-          open={rateOpen}
-          onSkip={() => navigate(homeFor(user))}
-          onSubmit={async ({ rating, comment }) => {
-            await api.post(`/sessions/${id}/rating`, { rating, comment });
-            navigate(homeFor(user));
-          }}
-        />
       </div>
     );
   }
@@ -1083,15 +1052,6 @@ export default function CallScreen() {
         onReason={setReason}
         onSubmit={transfer}
         onCancel={() => setTransferOpen(false)}
-      />
-
-      <RatingModal
-        open={rateOpen}
-        onSkip={() => navigate(homeFor(user))}
-        onSubmit={async ({ rating, comment }) => {
-          await api.post(`/sessions/${id}/rating`, { rating, comment });
-          navigate(homeFor(user));
-        }}
       />
     </div>
   );

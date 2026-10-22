@@ -99,7 +99,7 @@ export default function TranslatorCallDesk({
           <div className="card mt-4 flex flex-1 flex-col">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
-                <span className="label">Doctor name</span>
+                <span className="label">Provider name</span>
                 <input
                   value={doctorName}
                   onChange={(e) => onDoctorName(e.target.value)}

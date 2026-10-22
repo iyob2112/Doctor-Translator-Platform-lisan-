@@ -30,7 +30,12 @@ export default function TranslatorRequestModal({ request, onAccept, onDecline, a
 
   const voiceOnly = String(request.call_mode || request.callMode || "").toLowerCase() === "voice";
   const isStat = request.priority === "stat";
-  const doctorName = request.doctor_name || request.doctorName || request.organization || "Hospital";
+  const doctorName =
+    request.organization ||
+    request.organizationName ||
+    request.doctor_name ||
+    request.doctorName ||
+    "Hospital";
   const language = request.language?.name || "Interpretation";
   const ring = 54;
   const circ = 2 * Math.PI * ring;

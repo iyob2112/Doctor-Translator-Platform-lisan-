@@ -7,7 +7,7 @@ import { BrandMark } from "../components/Layout.jsx";
 
 const demos = [
   { role: "Hospital", icon: "building", email: "hospital@demo.com", password: "Hospital123!" },
-  { role: "Translator", icon: "language", email: "translator@demo.com", password: "Translator123!" },
+  { role: "Interpreter", icon: "language", email: "translator@demo.com", password: "Translator123!" },
   { role: "Platform admin", icon: "shield", email: "admin@demo.com", password: "Admin123!" },
 ];
 
@@ -49,14 +49,14 @@ export default function Login() {
           <BrandMark tone="dark" />
 
           <h1 className="mt-6 font-display text-3xl leading-[1.1] sm:mt-10 sm:text-4xl md:text-5xl">
-            A live interpreter in the exam room —
+            Live interpretation in the exam room —
             <span className="bg-gradient-to-r from-brand-300 to-plum-300 bg-clip-text text-transparent">
               {" "}not another patient portal.
             </span>
           </h1>
           <p className="mt-4 max-w-md text-sm leading-6 text-white/70 sm:mt-5 sm:text-base sm:leading-7">
-            The patient stays in the exam room. When language gets in the way, the hospital pages a
-            translator who joins by video or voice and relays the consult in real time.
+            The patient stays in the exam room. When language gets in the way, the provider pages an
+            interpreter who joins by video or voice and interprets in real time.
           </p>
 
           <ul className="mt-6 hidden space-y-4 sm:mt-9 md:block">

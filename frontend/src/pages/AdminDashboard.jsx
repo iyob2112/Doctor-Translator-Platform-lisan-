@@ -45,7 +45,7 @@ const emptyStaff = {
 const allTabs = [
   { id: "sessions", label: "Sessions", icon: "activity", permission: "sessions.view" },
   { id: "users", label: "Hospital admins", icon: "users", permission: "hospitals.manage" },
-  { id: "translators", label: "Translators", icon: "language", any: ["translators.create", "translators.manage"] },
+  { id: "translators", label: "Interpreters", icon: "language", any: ["translators.create", "translators.manage"] },
   { id: "payouts", label: "Payouts", icon: "coin", permission: "payouts.review" },
   { id: "languages", label: "Languages", icon: "globe", permission: "languages.manage" },
   { id: "staff", label: "Subadmins", icon: "shield", adminOnly: true },
@@ -823,7 +823,7 @@ export default function AdminDashboard() {
             <Card>
               <CardTitle
                 icon="plus"
-                title="Add a translator"
+                title="Add an interpreter"
                 hint="Give them this email and password. The account starts active so they can work right away."
               />
               <form className="mt-6 space-y-3" onSubmit={createTranslator}>
@@ -884,7 +884,7 @@ export default function AdminDashboard() {
                 </div>
                 <button className="btn-dark w-full py-3">
                   <Icon name="plus" className="h-4 w-4" />
-                  Create translator
+                  Create interpreter
                 </button>
               </form>
             </Card>

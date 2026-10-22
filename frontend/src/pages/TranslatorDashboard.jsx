@@ -1,13 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client.js";
-import { primeCallMedia, explainMediaError } from "../lib/callMedia.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useSocket } from "../hooks/useSocket.js";
-import Layout, { Card, CardTitle, EmptyState, Stat } from "../components/Layout.jsx";
-import SessionCard from "../components/SessionCard.jsx";
+import Layout, { Card, CardTitle, EmptyState, Stat, formatDuration } from "../components/Layout.jsx";
 import TranslatorRequestModal from "../components/TranslatorRequestModal.jsx";
 import Icon from "../components/Icon.jsx";
+
+function formatDate(value) {
+  return new Date(value).toLocaleDateString("en-GB", {
+    timeZone: "Africa/Addis_Ababa",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatTime(value) {
+  return new Date(value).toLocaleTimeString("en-GB", {
+    timeZone: "Africa/Addis_Ababa",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function TranslatorDashboard() {
   const { user, setUser } = useAuth();
@@ -60,7 +75,7 @@ export default function TranslatorDashboard() {
   }
 
   useEffect(() => {
-    load().catch(() => setStatus("Could not load translator desk"));
+    load().catch(() => setStatus("Could not load interpreter desk"));
   }, []);
 
   const stats = useMemo(() => {
@@ -68,11 +83,7 @@ export default function TranslatorDashboard() {
     const minutes = Math.round(
       completed.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60
     );
-    const rated = completed.filter((s) => s.providerRating);
-    const avg = rated.length
-      ? (rated.reduce((sum, s) => sum + s.providerRating, 0) / rated.length).toFixed(1)
-      : "—";
-    return { handled: completed.length, minutes, avg };
+    return { handled: completed.length, minutes };
   }, [sessions]);
 
   async function toggleOnline() {
@@ -89,19 +100,16 @@ export default function TranslatorDashboard() {
 
   async function accept() {
     if (!incoming) return;
-    const voiceOnly = String(incoming.call_mode || incoming.callMode || "").toLowerCase() === "voice";
     const payload = {
       session_id: incoming.session_id,
       requestId: incoming.requestId,
     };
     setAccepting(true);
     setStatus("");
-    const mediaPromise = primeCallMedia(voiceOnly).catch((err) => {
-      setStatus(explainMediaError(err, voiceOnly));
-    });
+    // Do not capture camera/mic here — CallScreen starts media after join.
+    // Capturing early was locking the device ("already in use").
     socketRef.current?.emit("translator:request_accepted", payload);
     setIncoming(null);
-    await mediaPromise;
     setAccepting(false);
   }
 
@@ -113,6 +121,40 @@ export default function TranslatorDashboard() {
     setIncoming(null);
   }
 
+  const recent = sessions.filter((s) => s.status === "completed" || s.status === "cancelled");
+
+  const availabilityControl = (
+    <div className="flex items-center gap-3 rounded-full border border-slate-200/80 bg-white/80 py-1.5 pl-3 pr-2 shadow-soft">
+      <span className="relative flex h-2.5 w-2.5">
+        {online ? (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400" />
+        ) : null}
+        <span
+          className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+            online ? "bg-brand-500" : "bg-slate-400"
+          }`}
+        />
+      </span>
+      <span className="hidden text-sm font-semibold sm:inline">{online ? "Online" : "Offline"}</span>
+      <button
+        onClick={toggleOnline}
+        disabled={!canGoOnline}
+        role="switch"
+        aria-checked={online}
+        aria-label="Toggle availability"
+        className={`relative h-10 w-[3.5rem] shrink-0 rounded-full transition ${
+          online ? "bg-brand-500" : "bg-slate-300"
+        }`}
+      >
+        <span
+          className={`absolute top-1 h-8 w-8 rounded-full bg-white shadow transition-all ${
+            online ? "left-6" : "left-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+
   return (
     <>
       <div
@@ -121,32 +163,22 @@ export default function TranslatorDashboard() {
         }`}
       >
         <Layout
-          eyebrow={user.organization?.name || "Interpreter pool"}
           title="Interpreter desk"
           description={
             flagged
-              ? "Your account is flagged for review after low ratings. You cannot take calls until a platform admin clears the flag."
+              ? "Your account is flagged for review. You cannot take calls until a platform admin clears the flag."
               : approved
-                ? "Go online and every matching request for your languages will ring here."
+                ? "Go online and matching language requests will ring here."
                 : "This interpreter account is not active yet. Ask the platform admin."
           }
-          actions={
-            <button
-              onClick={toggleOnline}
-              disabled={!canGoOnline}
-              className={online ? "btn-danger" : "btn-brand"}
-            >
-              <Icon name={online ? "x" : "bolt"} className="h-4 w-4" />
-              {online ? "Go offline" : "Go online"}
-            </button>
-          }
+          titleRight={canGoOnline ? availabilityControl : null}
         >
           {flagged ? (
             <div className="mb-6 rounded-3xl border border-rose-200 bg-rose-50 px-5 py-4 text-rose-800">
               <p className="font-semibold">Flagged for review</p>
               <p className="mt-1 text-sm">
                 {user.translatorProfile?.flaggedReason ||
-                  "This account received several low ratings. A platform admin will review it."}
+                  "This account needs a platform admin review."}
               </p>
             </div>
           ) : null}
@@ -155,72 +187,24 @@ export default function TranslatorDashboard() {
             <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
               <p className="font-semibold">Waiting for the platform admin</p>
               <p className="mt-1 text-sm">
-                Interpreters are added by the platform admin. You cannot go online until they
-                activate this account.
+                Interpreters are added by the platform admin. You cannot go online until they activate this account.
               </p>
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Stat icon="check" label="Calls handled" value={stats.handled} />
             <Stat icon="clock" label="Minutes" value={stats.minutes} tone="slate" />
-            <Stat icon="star" label="Avg rating" value={stats.avg} tone="amber" />
           </div>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
             <Card>
               <CardTitle
                 icon="language"
-                title="Availability"
-                hint="Closing this tab takes you offline automatically."
+                title="Languages"
+                hint="Assigned by the platform admin."
               />
-
-              <div
-                className={`mt-6 flex items-center justify-between gap-4 rounded-3xl border p-5 transition ${
-                  online
-                    ? "border-brand-200 bg-brand-50/70"
-                    : "border-slate-200 bg-slate-50/70"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="relative flex h-3 w-3">
-                    {online ? (
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400" />
-                    ) : null}
-                    <span
-                      className={`relative inline-flex h-3 w-3 rounded-full ${
-                        online ? "bg-brand-500" : "bg-slate-400"
-                      }`}
-                    />
-                  </span>
-                  <div className="leading-tight">
-                    <p className="font-semibold">{online ? "Online" : "Offline"}</p>
-                    <p className="text-sm text-slate-500">
-                      {online ? "Accepting live requests" : "You will not be paged"}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={toggleOnline}
-                  disabled={!canGoOnline}
-                  role="switch"
-                  aria-checked={online}
-                  aria-label="Toggle availability"
-                  className={`relative h-11 w-[3.75rem] shrink-0 rounded-full transition ${
-                    online ? "bg-brand-500" : "bg-slate-300"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1.5 h-8 w-8 rounded-full bg-white shadow transition-all ${
-                      online ? "left-7" : "left-1.5"
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <p className="label mt-7">Languages assigned by admin</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 {spoken.length ? (
                   spoken.map((l) => (
                     <span key={l.id} className="chip-on">
@@ -236,18 +220,66 @@ export default function TranslatorDashboard() {
             </Card>
 
             <Card>
-              <CardTitle icon="clock" title="Recent calls" hint="Sessions you interpreted" />
-              <div className="scroll-area mt-5 max-h-[460px] space-y-3 overflow-y-auto pr-1">
-                {sessions.length ? (
-                  sessions.map((s) => <SessionCard key={s.id} session={s} />)
-                ) : (
+              <CardTitle icon="clock" title="Recent calls" hint="After a call ends" />
+              {!recent.length ? (
+                <div className="mt-5">
                   <EmptyState
                     icon="language"
-                    title="No interpreted sessions yet"
+                    title="No recent calls"
                     hint="Go online to start receiving requests."
                   />
-                )}
-              </div>
+                </div>
+              ) : (
+                <>
+                  <div className="mt-5 space-y-3 lg:hidden">
+                    {recent.map((s) => (
+                      <article
+                        key={s.id}
+                        className="rounded-3xl border border-slate-200/80 bg-white/80 p-4 text-sm"
+                      >
+                        <p className="font-semibold">{s.organization?.name || "Hospital"}</p>
+                        <p className="mt-1 text-slate-500">
+                          {formatDate(s.createdAt)} · {formatTime(s.createdAt)}
+                        </p>
+                        <p className="mt-2">
+                          {s.language?.name || "—"} ·{" "}
+                          {s.callMode === "voice" ? "Audio" : "Video"} ·{" "}
+                          {formatDuration(s.durationSeconds)}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="scroll-area mt-5 hidden overflow-x-auto lg:block">
+                    <table className="w-full min-w-[640px] border-separate border-spacing-y-2 text-left text-sm">
+                      <thead>
+                        <tr className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                          <th className="px-3 pb-1 font-semibold">Hospital</th>
+                          <th className="px-3 pb-1 font-semibold">Duration</th>
+                          <th className="px-3 pb-1 font-semibold">Type</th>
+                          <th className="px-3 pb-1 font-semibold">Date</th>
+                          <th className="px-3 pb-1 font-semibold">Time</th>
+                          <th className="px-3 pb-1 font-semibold">Language</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recent.map((s) => (
+                          <tr
+                            key={s.id}
+                            className="bg-white/70 [&>td]:border-y [&>td]:border-slate-200/70 [&>td]:px-3 [&>td]:py-3 [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r"
+                          >
+                            <td className="font-medium">{s.organization?.name || "—"}</td>
+                            <td>{formatDuration(s.durationSeconds)}</td>
+                            <td>{s.callMode === "voice" ? "Audio" : "Video"}</td>
+                            <td>{formatDate(s.createdAt)}</td>
+                            <td>{formatTime(s.createdAt)}</td>
+                            <td>{s.language?.name || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </Card>
           </div>
         </Layout>

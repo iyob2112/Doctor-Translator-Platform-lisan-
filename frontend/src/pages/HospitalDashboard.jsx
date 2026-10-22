@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import Layout, {
   Card,
   CardTitle,
   EmptyState,
-  StatusPill,
-  Stars,
   formatDuration,
 } from "../components/Layout.jsx";
 import Icon from "../components/Icon.jsx";
 import JoinLiveButton from "../components/JoinLiveButton.jsx";
 import ConsultDesk from "../components/ConsultDesk.jsx";
-import { clinicLabel } from "../roles.js";
 
 export default function HospitalDashboard() {
   const { user } = useAuth();
-  const [tab, setTab] = useState("consult");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "sessions" ? "sessions" : searchParams.get("tab") === "units" ? "units" : "call";
   const [hospital, setHospital] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [deptName, setDeptName] = useState("");
@@ -49,12 +48,19 @@ export default function HospitalDashboard() {
   }
 
   const departments = hospital?.departments || [];
+  const hospitalName = hospital?.name || user.organization?.name || "Hospital";
+
+  function setTab(next) {
+    if (next === "call") setSearchParams({}, { replace: true });
+    else setSearchParams({ tab: next }, { replace: true });
+  }
 
   return (
     <Layout
-      eyebrow={hospital?.name || user.organization?.name || "Hospital"}
       title="Hospital desk"
-      description="One login for this hospital. Open a consult from the exam room, page an interpreter, and join the call. Interpreters are approved by the platform."
+      description="Contact an interpreter for live interpretation. Sessions history is under Sessions."
+      hospitalName={hospitalName}
+      onAddUnits={() => setTab("units")}
     >
       {message ? (
         <p className="mb-4 inline-flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">
@@ -71,12 +77,12 @@ export default function HospitalDashboard() {
 
       <nav className="inline-flex flex-wrap gap-1 rounded-full border border-white/70 bg-white/70 p-1 shadow-soft backdrop-blur">
         {[
-          { id: "consult", label: "Exam room", icon: "stetho" },
-          { id: "clinic", label: "Units", icon: "building" },
+          { id: "call", label: "Call", icon: "language" },
           { id: "sessions", label: "Sessions", icon: "activity" },
         ].map((t) => (
           <button
             key={t.id}
+            type="button"
             onClick={() => setTab(t.id)}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
               tab === t.id ? "bg-ink text-white shadow-sm" : "text-slate-500 hover:text-ink"
@@ -89,16 +95,19 @@ export default function HospitalDashboard() {
       </nav>
 
       <div className="mt-6">
-        <div className={tab === "consult" ? "" : "hidden"}>
-          <ConsultDesk departments={departments} />
-        </div>
+        {tab === "call" ? <ConsultDesk departments={departments} /> : null}
 
-        {tab === "clinic" ? (
+        {tab === "units" ? (
           <Card>
             <CardTitle
               icon="building"
-              title="Units"
-              hint="Add the hospital units staff must choose before paging an interpreter."
+              title="Add Units"
+              hint="Providers choose a unit before contacting an interpreter."
+              right={
+                <button type="button" className="btn-ghost" onClick={() => setTab("call")}>
+                  Back to Call
+                </button>
+              }
             />
             <form className="mt-5 flex flex-col gap-2 sm:flex-row" onSubmit={addDepartment}>
               <input
@@ -110,7 +119,7 @@ export default function HospitalDashboard() {
               />
               <button className="btn-dark w-full shrink-0 px-5 sm:w-auto">
                 <Icon name="plus" className="h-4 w-4" />
-                <span className="sm:hidden">Add unit</span>
+                Add unit
               </button>
             </form>
             <ul className="mt-4 space-y-2">
@@ -128,136 +137,83 @@ export default function HospitalDashboard() {
 
         {tab === "sessions" ? (
           <Card>
-              <CardTitle icon="activity" title="Hospital sessions" />
-              {!sessions.length ? (
-                <div className="mt-5">
-                  <EmptyState
-                    icon="activity"
-                    title="No sessions yet"
-                    hint="They appear after this hospital starts consults."
-                  />
+            <CardTitle icon="activity" title="Sessions" />
+            {!sessions.length ? (
+              <div className="mt-5">
+                <EmptyState
+                  icon="activity"
+                  title="No sessions yet"
+                  hint="They appear after this hospital contacts an interpreter."
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mt-5 space-y-3 md:hidden">
+                  {sessions.map((s) => (
+                    <article
+                      key={s.id}
+                      className="rounded-3xl border border-slate-200/80 bg-white/80 p-4"
+                    >
+                      <p className="text-xs text-slate-400">
+                        {new Date(s.createdAt).toLocaleString()}
+                      </p>
+                      <p className="mt-1 font-semibold">{s.language?.name || "—"}</p>
+                      <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <dt className="text-[10px] uppercase tracking-wide text-slate-400">Interpreter</dt>
+                          <dd className="mt-0.5 font-medium">{s.translator?.fullName || "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10px] uppercase tracking-wide text-slate-400">Duration</dt>
+                          <dd className="mt-0.5 font-medium">{formatDuration(s.durationSeconds)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10px] uppercase tracking-wide text-slate-400">Type</dt>
+                          <dd className="mt-0.5 font-medium capitalize">{s.callMode || "—"}</dd>
+                        </div>
+                      </dl>
+                      <div className="mt-3">
+                        <JoinLiveButton sessionId={s.id} status={s.status} />
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              ) : (
-                <>
-                  <div className="mt-5 space-y-3 md:hidden">
-                    {sessions.map((s) => (
-                      <article
-                        key={s.id}
-                        className="rounded-3xl border border-slate-200/80 bg-white/80 p-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-xs text-slate-400">
-                              {new Date(s.createdAt).toLocaleString()}
-                            </p>
-                            <p className="mt-1 font-semibold">
-                              {clinicLabel(s)}
-                              {s.department?.name ? (
-                                <span className="block text-xs font-normal text-slate-500">
-                                  {s.department.name}
-                                </span>
-                              ) : null}
-                            </p>
-                          </div>
-                          <StatusPill status={s.status} />
-                        </div>
-                        <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Interpreter</dt>
-                            <dd className="mt-0.5 font-medium">{s.translator?.fullName || "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Language</dt>
-                            <dd className="mt-0.5 font-medium">{s.language?.name || "—"}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Duration</dt>
-                            <dd className="mt-0.5 font-medium">{formatDuration(s.durationSeconds)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Rating</dt>
-                            <dd className="mt-0.5">
-                              {s.providerRating ? (
-                                <Stars value={s.providerRating} className="h-3.5 w-3.5" />
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </dd>
-                          </div>
-                        </dl>
-                        {s.providerRatingComment ? (
-                          <p className="mt-2 text-sm text-slate-600">{s.providerRatingComment}</p>
-                        ) : null}
-                        <div className="mt-3">
-                          <JoinLiveButton sessionId={s.id} status={s.status} />
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                  <div className="scroll-area mt-5 hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[720px] border-separate border-spacing-y-2 text-left text-sm">
-                      <thead>
-                        <tr className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                          <th className="px-4 pb-1 font-semibold">When</th>
-                          <th className="px-4 pb-1 font-semibold">Room</th>
-                          <th className="px-4 pb-1 font-semibold">Interpreter</th>
-                          <th className="px-4 pb-1 font-semibold">Language</th>
-                          <th className="px-4 pb-1 font-semibold">Duration</th>
-                          <th className="px-4 pb-1 font-semibold">Rating</th>
-                          <th className="px-4 pb-1 font-semibold">Problems</th>
-                          <th className="px-4 pb-1 font-semibold">Status</th>
-                          <th className="px-4 pb-1 font-semibold">Live</th>
+                <div className="scroll-area mt-5 hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[560px] border-separate border-spacing-y-2 text-left text-sm">
+                    <thead>
+                      <tr className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                        <th className="px-4 pb-1 font-semibold">When</th>
+                        <th className="px-4 pb-1 font-semibold">Interpreter</th>
+                        <th className="px-4 pb-1 font-semibold">Language</th>
+                        <th className="px-4 pb-1 font-semibold">Type</th>
+                        <th className="px-4 pb-1 font-semibold">Duration</th>
+                        <th className="px-4 pb-1 font-semibold">Live</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sessions.map((s) => (
+                        <tr
+                          key={s.id}
+                          className="bg-white/70 [&>td]:border-y [&>td]:border-slate-200/70 [&>td]:px-4 [&>td]:py-3 [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r"
+                        >
+                          <td className="whitespace-nowrap text-slate-500">
+                            {new Date(s.createdAt).toLocaleString()}
+                          </td>
+                          <td>{s.translator?.fullName || "—"}</td>
+                          <td>{s.language?.name || "—"}</td>
+                          <td className="capitalize">{s.callMode || "—"}</td>
+                          <td>{formatDuration(s.durationSeconds)}</td>
+                          <td>
+                            <JoinLiveButton sessionId={s.id} status={s.status} />
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {sessions.map((s) => (
-                          <tr
-                            key={s.id}
-                            className="bg-white/70 [&>td]:border-y [&>td]:border-slate-200/70 [&>td]:px-4 [&>td]:py-3 [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r"
-                          >
-                            <td className="whitespace-nowrap text-slate-500">
-                              {new Date(s.createdAt).toLocaleString()}
-                            </td>
-                            <td className="font-medium">
-                              {clinicLabel(s)}
-                              {s.department?.name ? (
-                                <span className="block text-xs font-normal text-slate-500">
-                                  {s.department.name}
-                                </span>
-                              ) : null}
-                            </td>
-                            <td>{s.translator?.fullName || "—"}</td>
-                            <td>{s.language?.name || "—"}</td>
-                            <td>{formatDuration(s.durationSeconds)}</td>
-                            <td>
-                              {s.providerRating ? (
-                                <div>
-                                  <Stars value={s.providerRating} className="h-3.5 w-3.5" />
-                                  <span className="mt-1 block text-xs text-slate-500">
-                                    {["", "Poor", "Fair", "Good", "Great", "Excellent"][s.providerRating]}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                            <td className="max-w-[180px] text-slate-600">
-                              {s.providerRatingComment || "—"}
-                            </td>
-                            <td>
-                              <StatusPill status={s.status} />
-                            </td>
-                            <td>
-                              <JoinLiveButton sessionId={s.id} status={s.status} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </Card>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </Card>
         ) : null}
       </div>
     </Layout>

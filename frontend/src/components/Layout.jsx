@@ -1,9 +1,11 @@
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { roleLabel } from "../roles.js";
 import { can } from "../permissions.js";
 import { BRAND_LOGO_DARK, BRAND_NAME, BRAND_TAGLINE } from "../brand.js";
 import Icon from "./Icon.jsx";
+import MediaTestModal from "./MediaTestModal.jsx";
 
 export function initials(name = "") {
   return name
@@ -56,12 +58,99 @@ export function BrandMark({ tone = "light", showWordmark = true, compact = false
   );
 }
 
-export default function Layout({ eyebrow, title, description, actions, children }) {
+function HospitalMenu({ hospitalName, onAddUnits, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    function onDoc(e) {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.search]);
+
+  const label = hospitalName || "Hospital";
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        className="btn-dark max-w-[52vw] px-3 sm:max-w-xs sm:px-5"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <Icon name="building" className="h-4 w-4 shrink-0" />
+        <span className="truncate">{label}</span>
+        <Icon name="chevron" className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-lift">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-slate-50"
+            onClick={() => {
+              setOpen(false);
+              navigate("/hospital/plans");
+            }}
+          >
+            <Icon name="coin" className="h-4 w-4 text-slate-400" />
+            Plans
+          </button>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-slate-50"
+            onClick={() => {
+              setOpen(false);
+              if (onAddUnits) onAddUnits();
+              else navigate("/hospital?tab=units");
+            }}
+          >
+            <Icon name="plus" className="h-4 w-4 text-slate-400" />
+            Add Units
+          </button>
+          <div className="my-1 border-t border-slate-100" />
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
+            onClick={() => {
+              setOpen(false);
+              onSignOut?.();
+            }}
+          >
+            <Icon name="logout" className="h-4 w-4" />
+            Sign Out
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default function Layout({
+  eyebrow,
+  title,
+  description,
+  actions,
+  children,
+  hospitalName,
+  onAddUnits,
+  titleRight,
+}) {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const plansHref =
-    user?.role === "hospital_admin" ? "/hospital/plans" : can(user, "billing.manage") ? "/admin/billing" : null;
-  const onPlans = Boolean(plansHref && location.pathname.startsWith(plansHref));
+  const [mediaTestOpen, setMediaTestOpen] = useState(false);
+  const isHospital = user?.role === "hospital_admin";
+  const isInterpreter = user?.role === "translator";
+  const showMediaTest = isHospital || isInterpreter;
+  const adminPlansHref = can(user, "billing.manage") ? "/admin/billing" : null;
+  const onAdminPlans = Boolean(adminPlansHref && location.pathname.startsWith(adminPlansHref));
 
   return (
     <div className="min-h-screen min-h-[100dvh]">
@@ -71,41 +160,62 @@ export default function Layout({ eyebrow, title, description, actions, children 
             <BrandMark />
           </Link>
           <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
-            {plansHref ? (
-              <Link to={plansHref} className="btn-dark px-3 sm:px-5" title="Plans">
-                <Icon name="coin" className="h-4 w-4" />
-                <span className="hidden sm:inline">Plans</span>
-              </Link>
+            {showMediaTest ? (
+              <button
+                type="button"
+                className="btn-ghost px-3 sm:px-5"
+                title="Test devices"
+                onClick={() => setMediaTestOpen(true)}
+              >
+                <Icon name="video" className="h-4 w-4" />
+                <span className="hidden sm:inline">Test</span>
+              </button>
             ) : null}
-            {actions && !onPlans ? (
-              <div className="flex max-w-[46vw] items-center justify-end gap-1.5 overflow-x-auto sm:max-w-none">
-                {actions}
-              </div>
-            ) : null}
-            <Link
-              to="/profile"
-              className="hidden items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/80 py-1.5 pl-2 pr-4 transition hover:border-brand-300 md:flex"
-            >
-              <Avatar name={user.fullName} className="h-9 w-9 text-xs" />
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-sm font-semibold">{user.fullName}</span>
-                <span className="block text-xs capitalize text-slate-500">{roleLabel(user.role)}</span>
-              </span>
-            </Link>
-            <Link to="/profile" className="btn-ghost px-3 md:hidden" title="Profile">
-              <Icon name="user" className="h-4 w-4" />
-            </Link>
-            <button onClick={logout} className="btn-ghost px-3 sm:px-5" title="Sign out">
-              <Icon name="logout" className="h-4 w-4" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
+
+            {isHospital ? (
+              <HospitalMenu hospitalName={hospitalName} onAddUnits={onAddUnits} onSignOut={logout} />
+            ) : (
+              <>
+                {adminPlansHref ? (
+                  <Link to={adminPlansHref} className="btn-dark px-3 sm:px-5" title="Plans">
+                    <Icon name="coin" className="h-4 w-4" />
+                    <span className="hidden sm:inline">Plans</span>
+                  </Link>
+                ) : null}
+                {actions && !onAdminPlans ? (
+                  <div className="flex max-w-[46vw] items-center justify-end gap-1.5 overflow-x-auto sm:max-w-none">
+                    {actions}
+                  </div>
+                ) : null}
+                <Link
+                  to="/profile"
+                  className="hidden items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/80 py-1.5 pl-2 pr-4 transition hover:border-brand-300 md:flex"
+                >
+                  <Avatar name={user.fullName} className="h-9 w-9 text-xs" />
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-sm font-semibold">{user.fullName}</span>
+                    <span className="block text-xs capitalize text-slate-500">{roleLabel(user.role)}</span>
+                  </span>
+                </Link>
+                <Link to="/profile" className="btn-ghost px-3 md:hidden" title="Profile">
+                  <Icon name="user" className="h-4 w-4" />
+                </Link>
+                <button onClick={logout} className="btn-ghost px-3 sm:px-5" title="Sign out">
+                  <Icon name="logout" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       <header className="mx-auto max-w-7xl px-3 pt-6 sm:px-4 sm:pt-8 md:px-8">
         {eyebrow ? <p className="label truncate">{eyebrow}</p> : null}
-        <h1 className="mt-2 font-display text-2xl leading-tight sm:text-3xl md:text-4xl">{title}</h1>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+          <h1 className="font-display text-2xl leading-tight sm:text-3xl md:text-4xl">{title}</h1>
+          {titleRight ? <div className="shrink-0">{titleRight}</div> : null}
+        </div>
         {description ? (
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{description}</p>
         ) : null}
@@ -114,6 +224,8 @@ export default function Layout({ eyebrow, title, description, actions, children 
       <main className="mx-auto max-w-7xl animate-fade-up px-3 pb-[max(4rem,env(safe-area-inset-bottom))] pt-5 sm:px-4 sm:pt-6 md:px-8">
         {children}
       </main>
+
+      <MediaTestModal open={mediaTestOpen} onClose={() => setMediaTestOpen(false)} />
     </div>
   );
 }

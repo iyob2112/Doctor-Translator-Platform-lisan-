@@ -59,12 +59,24 @@ export async function primeCallMedia(voiceOnly = false) {
       if (cachedStream.getAudioTracks().some((track) => track.readyState === "live")) {
         return cachedStream;
       }
-    } else {
+    } else if (cachedStream.getVideoTracks().some((track) => track.readyState === "live")) {
       return cachedStream;
     }
   }
-  cachedStream = await requestMediaStream(Boolean(voiceOnly));
-  return cachedStream;
+  // Free any half-dead capture so the browser does not report "device in use".
+  releaseCallMedia();
+  try {
+    cachedStream = await requestMediaStream(Boolean(voiceOnly));
+    return cachedStream;
+  } catch (err) {
+    if (err?.name === "NotReadableError" || err?.name === "AbortError") {
+      releaseCallMedia();
+      await new Promise((r) => setTimeout(r, 350));
+      cachedStream = await requestMediaStream(Boolean(voiceOnly));
+      return cachedStream;
+    }
+    throw err;
+  }
 }
 
 export function takeCallMedia() {
