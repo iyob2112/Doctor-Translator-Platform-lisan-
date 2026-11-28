@@ -81,6 +81,8 @@ function ensureSocket(token) {
   EVENTS.forEach((event) => {
     sharedSocket.on(event, (payload) => fanout(event, payload));
   });
+  sharedSocket.on("connect", () => fanout("socket:connect"));
+  sharedSocket.on("disconnect", (reason) => fanout("socket:disconnect", { reason }));
   return sharedSocket;
 }
 

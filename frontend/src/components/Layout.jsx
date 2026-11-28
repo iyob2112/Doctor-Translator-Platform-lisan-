@@ -27,15 +27,24 @@ export function Avatar({ name, className = "h-10 w-10 text-sm" }) {
   );
 }
 
-export function BrandMark({ tone = "light", showWordmark = true, compact = false }) {
+export function BrandMark({ tone = "light", showWordmark = true, compact = false, size = "default" }) {
   const darkUi = tone === "dark";
   const text = darkUi ? "text-white" : "text-ink";
-  const sub = darkUi ? "text-white/50" : "text-slate-400";
+  const sub = darkUi ? "text-white/60" : "text-slate-400";
+  const hero = size === "hero";
   return (
-    <div className={`flex min-w-0 items-center ${compact ? "gap-2" : "gap-2.5 sm:gap-3"}`}>
+    <div
+      className={`flex min-w-0 items-center ${
+        hero ? "gap-4 sm:gap-5" : compact ? "gap-2" : "gap-2.5 sm:gap-3"
+      }`}
+    >
       <span
-        className={`grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/10 ${
-          compact ? "h-9 w-9 p-1" : "h-9 w-9 p-1.5 sm:h-11 sm:w-11"
+        className={`grid shrink-0 place-items-center overflow-hidden bg-white shadow-sm ring-1 ring-black/10 ${
+          hero
+            ? "h-20 w-20 rounded-3xl p-2.5 sm:h-24 sm:w-24 sm:p-3"
+            : compact
+              ? "h-9 w-9 rounded-2xl p-1"
+              : "h-9 w-9 rounded-2xl p-1.5 sm:h-11 sm:w-11"
         }`}
       >
         <img
@@ -46,10 +55,20 @@ export function BrandMark({ tone = "light", showWordmark = true, compact = false
       </span>
       {showWordmark ? (
         <span className="min-w-0 leading-tight">
-          <span className={`block truncate font-display font-semibold tracking-tight ${compact ? "text-base" : "text-base sm:text-lg"} ${text}`}>
+          <span
+            className={`block truncate font-display font-semibold tracking-tight ${
+              hero ? "text-4xl sm:text-5xl" : compact ? "text-base" : "text-base sm:text-lg"
+            } ${text}`}
+          >
             {BRAND_NAME}
           </span>
-          <span className={`hidden truncate text-[11px] uppercase tracking-[0.22em] sm:block ${sub}`}>
+          <span
+            className={`truncate uppercase ${
+              hero
+                ? "mt-1 block text-sm tracking-[0.22em] sm:text-base"
+                : "hidden text-[11px] tracking-[0.22em] sm:block"
+            } ${sub}`}
+          >
             {BRAND_TAGLINE}
           </span>
         </span>

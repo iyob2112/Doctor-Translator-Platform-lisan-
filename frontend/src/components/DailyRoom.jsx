@@ -54,5 +54,5 @@ export default function DailyRoom({
     };
   }, [roomUrl, token, voiceOnly, watchOnly, callRef]);
 
-  return <div ref={containerRef} className="h-full min-h-[340px] w-full lg:min-h-[420px]" />;
+  return <div ref={containerRef} className="h-full min-h-0 w-full" />;
 }

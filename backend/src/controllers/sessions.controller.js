@@ -214,7 +214,7 @@ export const transferSession = asyncHandler(async (req, res) => {
 });
 
 export const addNotes = asyncHandler(async (req, res) => {
-  const { notes, attendingName, roomLabel, visitReason } = req.body || {};
+  const { notes, attendingName, roomLabel, visitReason, departmentName } = req.body || {};
   const session = await prisma.session.findUnique({ where: { id: req.params.id } });
   if (!session) return res.status(404).json({ error: "Session not found" });
   if (session.translatorId !== req.user.id) {
@@ -230,6 +230,18 @@ export const addNotes = asyncHandler(async (req, res) => {
   }
   if (visitReason !== undefined) {
     data.visitReason = String(visitReason || "").trim().slice(0, 160) || null;
+  }
+  if (departmentName !== undefined) {
+    const name = String(departmentName || "").trim();
+    if (name && session.organizationId) {
+      const dept = await prisma.department.findFirst({
+        where: {
+          organizationId: session.organizationId,
+          name: { equals: name, mode: "insensitive" },
+        },
+      });
+      if (dept) data.departmentId = dept.id;
+    }
   }
   const updated = await prisma.session.update({
     where: { id: session.id },

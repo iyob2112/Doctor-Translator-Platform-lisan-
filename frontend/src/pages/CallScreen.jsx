@@ -8,11 +8,11 @@ import { useSocket } from "../hooks/useSocket.js";
 import { attachRemoteStream, useCall } from "../hooks/useCall.js";
 import CallControls from "../components/CallControls.jsx";
 import TransferModal from "../components/TransferModal.jsx";
+import RatingModal from "../components/RatingModal.jsx";
 import DailyRoom from "../components/DailyRoom.jsx";
-import CallChat from "../components/CallChat.jsx";
 import TranslatorCallDesk from "../components/TranslatorCallDesk.jsx";
 import Icon from "../components/Icon.jsx";
-import { BrandMark, initials } from "../components/Layout.jsx";
+import { initials } from "../components/Layout.jsx";
 import { homeFor, roleLabel, isClinicSide, isWatchOnly, clinicLabel } from "../roles.js";
 
 function useElapsed(startedAt) {
@@ -32,6 +32,16 @@ function useElapsed(startedAt) {
 
 function hasLiveVideo(stream) {
   return Boolean(stream?.getVideoTracks?.().some((track) => track.readyState === "live"));
+}
+
+function PortraitStage({ children }) {
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-black">
+      <div className="relative h-full max-h-full w-auto max-w-full aspect-[3/4] overflow-hidden bg-black">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function RemoteMedia({ stream, peerId, className, onClick }) {
@@ -245,6 +255,8 @@ export default function CallScreen() {
   const [doctorName, setDoctorName] = useState("");
   const [roomLabel, setRoomLabel] = useState("");
   const [visitReason, setVisitReason] = useState("");
+  const [departmentName, setDepartmentName] = useState("");
+  const [ratingOpen, setRatingOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesSaved, setNotesSaved] = useState(false);
   const [deskSaving, setDeskSaving] = useState(false);
@@ -261,7 +273,7 @@ export default function CallScreen() {
   const [dailyArmed, setDailyArmed] = useState(false);
   const [messages, setMessages] = useState([]);
   const [chatOpen, setChatOpen] = useState(false);
-  const [deskTab, setDeskTab] = useState("notes");
+  const [deskTab, setDeskTab] = useState("details");
   const [unreadCount, setUnreadCount] = useState(0);
   const watchOnly = isWatchOnly(user);
   const isClinic = isClinicSide(user);
@@ -273,9 +285,15 @@ export default function CallScreen() {
   // Translator chat lives in the desk workspace — treat that tab as "open".
   chatOpenRef.current = isTranslatorRole ? deskTab === "chat" : chatOpen;
   const endedRef = useRef(false);
-  const deskRef = useRef({ notes: "", doctorName: "", roomLabel: "", visitReason: "" });
+  const deskRef = useRef({
+    notes: "",
+    doctorName: "",
+    roomLabel: "",
+    visitReason: "",
+    departmentName: "",
+  });
   const persistDeskRef = useRef(null);
-  deskRef.current = { notes, doctorName, roomLabel, visitReason };
+  deskRef.current = { notes, doctorName, roomLabel, visitReason, departmentName };
   const signalRef = useRef(null);
   const resetRef = useRef(null);
   const finishRef = useRef(null);
@@ -394,6 +412,7 @@ export default function CallScreen() {
         setDoctorName(data.session.attendingName || "");
         setRoomLabel(data.session.roomLabel || "");
         setVisitReason(data.session.visitReason || "");
+        setDepartmentName(data.session.department?.name || "");
       })
       .catch(() => setError("Session not found"));
     api
@@ -458,6 +477,7 @@ export default function CallScreen() {
       attendingName: deskRef.current.doctorName,
       roomLabel: deskRef.current.roomLabel,
       visitReason: deskRef.current.visitReason,
+      departmentName: deskRef.current.departmentName,
     };
     if (keepalive) {
       const token = getAccessToken();
@@ -526,6 +546,10 @@ export default function CallScreen() {
     socketRef.current?.emit("session:leave", { session_id: id });
     endCall?.();
     releaseCallMedia();
+    if (isClinic && !watchOnly) {
+      setRatingOpen(true);
+      return;
+    }
     navigate(homeFor(user));
   }
   leaveRef.current = leaveRoom;
@@ -557,6 +581,10 @@ export default function CallScreen() {
     } catch {
       /* already ended */
     }
+    if (isClinic) {
+      setRatingOpen(true);
+      return;
+    }
     navigate(homeFor(user));
   }
   finishRef.current = finish;
@@ -586,40 +614,6 @@ export default function CallScreen() {
     } catch (err) {
       setDeskError(err.response?.data?.error || "Could not hand off this call");
       setHandingOff(false);
-    }
-  }
-
-  async function sendMessage(body) {
-    if (watchOnly) return;
-    const text = String(body || "").trim();
-    if (!text || !session) return;
-    const tempId = `tmp-${Date.now()}`;
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: tempId,
-        sessionId: session.id,
-        senderId: user.id,
-        body: text,
-        createdAt: new Date().toISOString(),
-        sender: { id: user.id, fullName: user.fullName, role: user.role },
-      },
-    ]);
-    if (socketRef.current?.connected) {
-      socketRef.current.emit("call:message", { session_id: session.id, body: text });
-      return;
-    }
-    try {
-      const { data } = await api.post(`/sessions/${id}/messages`, { body: text });
-      setMessages((prev) => {
-        const withoutTemp = prev.filter((m) => m.id !== tempId);
-        if (!data?.message?.id || withoutTemp.some((m) => m.id === data.message.id)) {
-          return withoutTemp;
-        }
-        return [...withoutTemp, data.message];
-      });
-    } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
     }
   }
 
@@ -681,30 +675,26 @@ export default function CallScreen() {
       <div className="flex min-h-screen min-h-[100dvh] flex-col bg-white lg:flex-row">
         <TranslatorCallDesk
           session={session}
-          elapsed={elapsed}
           doctorName={doctorName}
           onDoctorName={setDoctorName}
           roomLabel={roomLabel}
           onRoomLabel={setRoomLabel}
           visitReason={visitReason}
           onVisitReason={setVisitReason}
+          departmentName={departmentName}
+          onDepartmentName={setDepartmentName}
           notes={notes}
           onNotes={setNotes}
           onSave={saveNotes}
           saved={notesSaved}
           saving={deskSaving}
-          onHandoff={() => setTransferOpen(true)}
+          onHandoff={transfer}
           handingOff={handingOff}
           error={deskError}
           deskTab={deskTab}
-          onDeskTab={(tab) => {
-            setDeskTab(tab);
-            if (tab === "chat") setUnreadCount(0);
-          }}
-          messages={messages}
-          currentUserId={user.id}
-          onSendMessage={sendMessage}
-          unreadCount={unreadCount}
+          onDeskTab={setDeskTab}
+          transferReason={reason}
+          onTransferReason={setReason}
         />
         <div className="relative min-h-[42vh] min-w-0 w-full flex-1 overflow-hidden bg-black sm:min-h-[48vh] lg:h-auto lg:min-h-screen lg:w-1/2 lg:border-l lg:border-slate-200">
           {stage}
@@ -745,26 +735,12 @@ export default function CallScreen() {
       onCamera={handleCamera}
       onEnd={() => finish()}
       onTransfer={() => setTransferOpen(true)}
-      onToggleNotes={() => {
-        setNotesOpen((v) => !v);
-        setChatOpen(false);
-      }}
+      onToggleNotes={() => setNotesOpen((v) => !v)}
       notesOpen={notesOpen}
       canTakeNotes={false}
-      onChat={
-        isTranslator
-          ? undefined
-          : () => {
-              setChatOpen((v) => {
-                const next = !v;
-                if (next) setUnreadCount(0);
-                return next;
-              });
-              setNotesOpen(false);
-            }
-      }
-      chatOpen={chatOpen}
-      unreadCount={isTranslator ? 0 : unreadCount}
+      onChat={undefined}
+      chatOpen={false}
+      unreadCount={0}
       endLabel={watchOnly ? "Leave" : "End"}
       watchOnly={watchOnly}
     />
@@ -772,50 +748,7 @@ export default function CallScreen() {
 
   // Hospital/admin keep the overlay panel. Translators use the desk workspace instead
   // so chat never covers the live video.
-  const sidePanel =
-    !isTranslator && (chatOpen || notesOpen) ? (
-      <div className="absolute inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[min(360px,100%)] sm:p-5 sm:pb-5">
-        <div className="flex h-full max-h-[min(70vh,32rem)] flex-col sm:max-h-none">
-          {chatOpen ? (
-            <CallChat
-              messages={messages}
-              currentUserId={user.id}
-              disabled={session.status !== "active"}
-              readOnly={watchOnly}
-              onSend={sendMessage}
-            />
-          ) : (
-            <div className="flex min-h-[280px] flex-1 flex-col rounded-4xl border border-white/10 bg-[#12182b] p-5">
-              <div className="flex items-center justify-between gap-3">
-                <p className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-                  <Icon name="notes" className="h-4 w-4 text-brand-300" />
-                  Interpreter notes
-                </p>
-                <span className="text-xs text-slate-400">No patient identifiers</span>
-              </div>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={8}
-                placeholder="Terminology, clarifications, follow-up needed…"
-                className="mt-3 min-h-0 w-full flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-ink placeholder:text-slate-400 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/20"
-              />
-              <div className="mt-3 flex items-center gap-3">
-                <button onClick={saveNotes} className="btn bg-white px-5 text-ink hover:bg-white/90">
-                  Save notes
-                </button>
-                {notesSaved ? (
-                  <span className="inline-flex items-center gap-1.5 text-sm text-brand-300">
-                    <Icon name="check" className="h-4 w-4" />
-                    Saved
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    ) : null;
+  const sidePanel = null;
 
   const noticeBanner = callNotice ? (
     <div className="pointer-events-none absolute inset-x-0 top-4 z-40 flex justify-center px-4">
@@ -829,8 +762,7 @@ export default function CallScreen() {
     return withTranslatorDesk(
       <div className={`voice-stage relative flex flex-col overflow-hidden text-white ${isTranslator ? "h-full min-h-[42vh] sm:min-h-[48vh]" : "min-h-screen min-h-[100dvh]"}`}>
         {noticeBanner}
-        <header className="relative z-20 flex items-center justify-between gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-5 md:px-8">
-          <BrandMark tone="dark" compact />
+        <header className="relative z-20 flex items-center justify-end gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-5 md:px-8">
           <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] sm:px-3 sm:text-xs sm:tracking-[0.16em]">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400" />
@@ -915,13 +847,24 @@ export default function CallScreen() {
 
         <TransferModal
           open={transferOpen}
-          title={isTranslator ? "Hand off this call" : "Transfer this call"}
+          title="Transfer this call"
           language={session.language?.name}
           reason={reason}
           onReason={setReason}
           onSubmit={transfer}
           onCancel={() => setTransferOpen(false)}
         />
+        {isClinic ? (
+          <RatingModal
+            open={ratingOpen}
+            interpreterName={session.translator?.fullName}
+            onSubmit={async ({ rating, comment }) => {
+              await api.post(`/sessions/${id}/rating`, { rating, comment });
+              navigate(homeFor(user));
+            }}
+            onSkip={() => navigate(homeFor(user))}
+          />
+        ) : null}
       </div>
     );
   }
@@ -932,14 +875,16 @@ export default function CallScreen() {
       <div className="absolute inset-0">
         {isDaily ? (
           dailyArmed || watchOnly ? (
-            <DailyRoom
-              roomUrl={callConfig.roomUrl}
-              token={callConfig.token}
-              voiceOnly={false}
-              watchOnly={watchOnly}
-              callRef={dailyRef}
-              onJoined={() => setDailyReady(true)}
-            />
+            <PortraitStage>
+              <DailyRoom
+                roomUrl={callConfig.roomUrl}
+                token={callConfig.token}
+                voiceOnly={false}
+                watchOnly={watchOnly}
+                callRef={dailyRef}
+                onJoined={() => setDailyReady(true)}
+              />
+            </PortraitStage>
           ) : (
             <MediaUnlockCard
               onUnlock={() => {
@@ -967,14 +912,16 @@ export default function CallScreen() {
               </div>
             ) : (
               <>
-                <RemoteMedia
-                  peerId={primaryPeerId}
-                  stream={primaryRemote?.stream}
-                  onClick={() => unlockMedia()}
-                  className="absolute inset-0 h-full w-full cursor-pointer object-cover"
-                />
+                <PortraitStage>
+                  <RemoteMedia
+                    peerId={primaryPeerId}
+                    stream={primaryRemote?.stream}
+                    onClick={() => unlockMedia()}
+                    className="h-full w-full cursor-pointer object-cover"
+                  />
+                </PortraitStage>
                 {watchOnly ? null : (
-                <div className="absolute bottom-24 right-3 z-20 h-24 w-32 overflow-hidden rounded-xl border border-white/20 bg-black shadow-lift sm:bottom-32 sm:right-4 sm:h-32 sm:w-48">
+                <div className="absolute bottom-24 right-3 z-20 aspect-[3/4] h-28 overflow-hidden rounded-xl border border-white/20 bg-black shadow-lift sm:bottom-32 sm:right-4 sm:h-36">
                   <video
                     ref={localVideoRef}
                     autoPlay
@@ -1006,23 +953,8 @@ export default function CallScreen() {
         )}
       </div>
 
-      <header className="relative z-20 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-2 shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <BrandMark tone="dark" compact showWordmark={false} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">
-                {callTitle || "Connecting interpreter…"}
-              </p>
-              <p className="truncate text-[11px] text-white/50">
-                {session.language?.name || "Consult"}
-                {session.department?.name ? ` · ${session.department.name}` : ""}
-                <span className="hidden sm:inline">
-                  {session.organization?.name ? ` · ${session.organization.name}` : ""}
-                </span>
-              </p>
-            </div>
-          </div>
+      <header className="relative z-20 flex justify-end px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5">
+        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-2 shadow-lg backdrop-blur-md sm:px-4 sm:py-2.5">
           <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white sm:px-3 sm:text-[11px] sm:tracking-[0.14em] ${watchOnly ? "bg-slate-600" : "bg-rose-500"}`}>
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white" />
@@ -1046,13 +978,24 @@ export default function CallScreen() {
 
       <TransferModal
         open={transferOpen}
-        title={isTranslator ? "Hand off this call" : "Transfer this call"}
+        title="Transfer this call"
         language={session.language?.name}
         reason={reason}
         onReason={setReason}
         onSubmit={transfer}
         onCancel={() => setTransferOpen(false)}
       />
+      {isClinic ? (
+        <RatingModal
+          open={ratingOpen}
+          interpreterName={session.translator?.fullName}
+          onSubmit={async ({ rating, comment }) => {
+            await api.post(`/sessions/${id}/rating`, { rating, comment });
+            navigate(homeFor(user));
+          }}
+          onSkip={() => navigate(homeFor(user))}
+        />
+      ) : null}
     </div>
   );
 }

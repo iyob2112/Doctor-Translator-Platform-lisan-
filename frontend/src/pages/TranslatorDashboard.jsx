@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -24,6 +24,13 @@ function formatTime(value) {
   });
 }
 
+function formatHms(total) {
+  const h = String(Math.floor(total / 3600)).padStart(2, "0");
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
+  const s = String(total % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
 export default function TranslatorDashboard() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
@@ -31,6 +38,9 @@ export default function TranslatorDashboard() {
   const [incoming, setIncoming] = useState(null);
   const [status, setStatus] = useState("");
   const [accepting, setAccepting] = useState(false);
+  const [statusSeconds, setStatusSeconds] = useState(0);
+  const [linkDown, setLinkDown] = useState(false);
+  const statusSinceRef = useRef(Date.now());
   const online = Boolean(user.translatorProfile?.isOnline);
   const approval = user.translatorProfile?.approvalStatus || "pending";
   const approved = approval === "approved";
@@ -53,6 +63,16 @@ export default function TranslatorDashboard() {
       });
     },
     "session:join_ready": (payload) => navigate(`/call/${payload.session_id}`),
+    "socket:disconnect": () => {
+      setLinkDown(true);
+      statusSinceRef.current = Date.now();
+      setStatusSeconds(0);
+    },
+    "socket:connect": () => {
+      setLinkDown(false);
+      statusSinceRef.current = Date.now();
+      setStatusSeconds(0);
+    },
     "translator:availability_changed": (payload) => {
       if (payload?.translatorId !== user.id) return;
       setUser((current) =>
@@ -77,6 +97,18 @@ export default function TranslatorDashboard() {
   useEffect(() => {
     load().catch(() => setStatus("Could not load interpreter desk"));
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStatusSeconds(Math.max(0, Math.floor((Date.now() - statusSinceRef.current) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    statusSinceRef.current = Date.now();
+    setStatusSeconds(0);
+  }, [online]);
 
   const stats = useMemo(() => {
     const completed = sessions.filter((s) => s.status === "completed");
@@ -125,6 +157,9 @@ export default function TranslatorDashboard() {
 
   const availabilityControl = (
     <div className="flex items-center gap-3 rounded-full border border-slate-200/80 bg-white/80 py-1.5 pl-3 pr-2 shadow-soft">
+      <span className="font-mono text-xs font-semibold tabular-nums text-slate-500">
+        {formatHms(statusSeconds)}
+      </span>
       <span className="relative flex h-2.5 w-2.5">
         {online ? (
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400" />
@@ -173,6 +208,13 @@ export default function TranslatorDashboard() {
           }
           titleRight={canGoOnline ? availabilityControl : null}
         >
+          {linkDown ? (
+            <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
+              <p className="font-semibold">Connection lost</p>
+              <p className="mt-1 text-sm">Reconnecting. Incoming calls may pause until the desk is back online.</p>
+            </div>
+          ) : null}
+
           {flagged ? (
             <div className="mb-6 rounded-3xl border border-rose-200 bg-rose-50 px-5 py-4 text-rose-800">
               <p className="font-semibold">Flagged for review</p>
