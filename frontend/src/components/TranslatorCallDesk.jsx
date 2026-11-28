@@ -23,16 +23,19 @@ function Field({ label, value, onChange, readOnly, placeholder }) {
   );
 }
 
+const TABS = [
+  { id: "details", label: "Call details" },
+  { id: "segment", label: "Call segment" },
+  { id: "handling", label: "Call handling" },
+  { id: "scripts", label: "Scripts" },
+];
+
 export default function TranslatorCallDesk({
   session,
-  doctorName,
-  onDoctorName,
-  roomLabel,
-  onRoomLabel,
-  visitReason,
-  onVisitReason,
+  interpreterName,
   departmentName,
   onDepartmentName,
+  departmentLocked,
   notes,
   onNotes,
   onSave,
@@ -41,7 +44,7 @@ export default function TranslatorCallDesk({
   onHandoff,
   handingOff,
   error,
-  deskTab,
+  deskTab = "details",
   onDeskTab,
   transferReason,
   onTransferReason,
@@ -50,6 +53,7 @@ export default function TranslatorCallDesk({
   const interactionId = session?.id || "";
   const unitId = session?.department?.id || session?.departmentId || "";
   const account = session?.organization?.name || "";
+  const language = session?.language?.name || "";
 
   async function copyScript(script) {
     try {
@@ -61,12 +65,6 @@ export default function TranslatorCallDesk({
     }
   }
 
-  const tabs = [
-    { id: "details", label: "Call details" },
-    { id: "scripts", label: "Scripts" },
-    { id: "handling", label: "Handling" },
-  ];
-
   return (
     <aside className="flex min-h-[48vh] w-full flex-col border-b border-slate-200 bg-paper lg:h-screen lg:min-h-0 lg:w-1/2 lg:border-b-0">
       <div className="border-b border-slate-200 bg-ink px-4 py-3 text-white sm:px-5">
@@ -74,17 +72,17 @@ export default function TranslatorCallDesk({
           Interpreter console
         </p>
         <p className="mt-1 truncate text-sm font-semibold">
-          {session?.language?.name || "Language"}
+          {language || "Language"}
           {session?.callMode === "voice" ? " · Voice" : " · Video"}
         </p>
       </div>
 
-      <div className="grid grid-cols-3 border-b border-slate-200 bg-white">
-        {tabs.map((tab) => (
+      <div className="grid grid-cols-2 border-b border-slate-200 bg-white sm:grid-cols-4">
+        {TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => onDeskTab(tab.id)}
+            onClick={() => onDeskTab?.(tab.id)}
             className={`px-2 py-3 text-xs font-semibold sm:text-sm ${
               deskTab === tab.id
                 ? "border-b-2 border-brand-500 text-ink"
@@ -100,32 +98,61 @@ export default function TranslatorCallDesk({
         {deskTab === "details" ? (
           <div className="space-y-3">
             <Field label="Interaction ID" value={interactionId} readOnly />
-            <Field label="Account" value={account} readOnly />
             <Field label="Unit ID" value={unitId} readOnly />
+            <Field label="Language" value={language} readOnly />
+            <Field label="Account" value={account} readOnly />
             <Field
               label="Department"
               value={departmentName}
               onChange={onDepartmentName}
+              readOnly={departmentLocked}
               placeholder="Department"
             />
-            <Field
-              label="Provider"
-              value={doctorName}
-              onChange={onDoctorName}
-              placeholder="Provider name"
-            />
-            <Field
-              label="Room"
-              value={roomLabel}
-              onChange={onRoomLabel}
-              placeholder="Room"
-            />
-            <Field
-              label="Visit reason"
-              value={visitReason}
-              onChange={onVisitReason}
-              placeholder=""
-            />
+          </div>
+        ) : null}
+
+        {deskTab === "segment" ? (
+          <div className="space-y-3">
+            <Field label="Interpreter name" value={interpreterName} readOnly />
+            <label className="block">
+              <span className="label">Notes</span>
+              <textarea
+                value={notes}
+                onChange={(e) => onNotes(e.target.value)}
+                rows={8}
+                placeholder=""
+                className="field mt-1.5 min-h-[10rem]"
+              />
+            </label>
+          </div>
+        ) : null}
+
+        {deskTab === "handling" ? (
+          <div className="space-y-4">
+            <label className="block">
+              <span className="label">Interpreter transfer</span>
+              <select
+                value={transferReason}
+                onChange={(e) => onTransferReason(e.target.value)}
+                className="select mt-1.5"
+              >
+                <option value="">Select a reason</option>
+                {TRANSFER_REASONS.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-slate-500">Extra detail goes in Notes on Call segment.</p>
+            <button
+              type="button"
+              onClick={onHandoff}
+              disabled={handingOff || !transferReason}
+              className="btn-ghost"
+            >
+              {handingOff ? "Paging…" : "Transfer call"}
+            </button>
           </div>
         ) : null}
 
@@ -149,58 +176,22 @@ export default function TranslatorCallDesk({
           </ul>
         ) : null}
 
-        {deskTab === "handling" ? (
-          <div className="space-y-4">
-            <label className="block">
-              <span className="label">Notes</span>
-              <textarea
-                value={notes}
-                onChange={(e) => onNotes(e.target.value)}
-                rows={8}
-                placeholder=""
-                className="field mt-1.5 min-h-[10rem]"
-              />
-            </label>
-
-            <label className="block">
-              <span className="label">Transfer</span>
-              <select
-                value={transferReason}
-                onChange={(e) => onTransferReason(e.target.value)}
-                className="select mt-1.5"
-              >
-                <option value="">Select a reason</option>
-                {TRANSFER_REASONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" onClick={onSave} disabled={saving} className="btn-brand">
-                {saving ? "Saving…" : "Save"}
-              </button>
-              {saved ? (
-                <span className="inline-flex items-center gap-1.5 text-sm text-brand-700">
-                  <Icon name="check" className="h-4 w-4" />
-                  Saved
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={onHandoff}
-                disabled={handingOff || !transferReason}
-                className="btn-ghost"
-              >
-                {handingOff ? "Paging…" : "Transfer call"}
-              </button>
-            </div>
-            {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-          </div>
-        ) : null}
+        {error ? <p className="mt-4 text-sm text-rose-600">{error}</p> : null}
       </div>
+
+      {deskTab !== "scripts" ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
+          <button type="button" onClick={onSave} disabled={saving} className="btn-brand">
+            {saving ? "Saving…" : "Save"}
+          </button>
+          {saved ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-brand-700">
+              <Icon name="check" className="h-4 w-4" />
+              Saved
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </aside>
   );
 }

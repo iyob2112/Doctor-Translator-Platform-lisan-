@@ -66,7 +66,7 @@ export default function RatingModal({ open, interpreterName, onSubmit, onSkip })
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-lift">
         <p className="font-display text-xl text-ink">Rate this interpretation</p>
         <p className="mt-1 text-sm text-slate-500">

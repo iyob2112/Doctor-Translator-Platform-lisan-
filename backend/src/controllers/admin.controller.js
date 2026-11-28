@@ -15,7 +15,7 @@ const ROLES = ["doctor", "translator", "admin", "hospital_admin", "subadmin"];
 async function assertLanguageIds(languageIds) {
   const ids = [...new Set((languageIds || []).map(String))];
   if (!ids.length) {
-    const err = new Error("Assign at least one language to the translator");
+    const err = new Error("Assign at least one language to the interpreter");
     err.status = 400;
     throw err;
   }
@@ -77,13 +77,13 @@ export const createUser = asyncHandler(async (req, res) => {
     return res.status(400).json({ error: "email, password, fullName, and role are required" });
   }
   if (!["admin", "hospital_admin", "translator", "subadmin"].includes(role)) {
-    return res.status(400).json({ error: "Platform admin can create hospital accounts, translators, subadmins, or platform admins" });
+    return res.status(400).json({ error: "Platform admin can create hospital accounts, interpreters, subadmins, or platform admins" });
   }
   if ((role === "admin" || role === "subadmin") && !isFullAdmin(req.user)) {
     return res.status(403).json({ error: "Only the platform admin can create admins or subadmins" });
   }
   if (role === "translator" && !can(req.user, "translators.create")) {
-    return res.status(403).json({ error: "You do not have permission to add translators" });
+    return res.status(403).json({ error: "You do not have permission to add interpreters" });
   }
   if (role === "hospital_admin" && !can(req.user, "hospitals.manage")) {
     return res.status(403).json({ error: "You do not have permission to manage hospitals" });
@@ -173,7 +173,7 @@ export const createUser = asyncHandler(async (req, res) => {
 
 export const setTranslatorApproval = asyncHandler(async (req, res) => {
   if (!can(req.user, "translators.manage")) {
-    return res.status(403).json({ error: "You do not have permission to manage translators" });
+    return res.status(403).json({ error: "You do not have permission to manage interpreters" });
   }
   const { status, reason } = req.body || {};
   if (!["approved", "rejected", "pending"].includes(status)) {
@@ -185,7 +185,7 @@ export const setTranslatorApproval = asyncHandler(async (req, res) => {
     include: { translatorProfile: true },
   });
   if (!user || user.role !== "translator" || !user.translatorProfile) {
-    return res.status(404).json({ error: "Translator not found" });
+    return res.status(404).json({ error: "Interpreter not found" });
   }
 
   const profile = user.translatorProfile;
@@ -195,7 +195,7 @@ export const setTranslatorApproval = asyncHandler(async (req, res) => {
     rejectionReason = String(reason || "").trim();
     if (rejectionReason.length < 8) {
       return res.status(400).json({
-        error: "A rejection reason is required so the translator knows why they were turned down",
+        error: "A rejection reason is required so the interpreter knows why they were turned down",
       });
     }
   }
@@ -220,7 +220,7 @@ export const setTranslatorApproval = asyncHandler(async (req, res) => {
 
 export const setTranslatorFlag = asyncHandler(async (req, res) => {
   if (!can(req.user, "translators.manage")) {
-    return res.status(403).json({ error: "You do not have permission to manage translators" });
+    return res.status(403).json({ error: "You do not have permission to manage interpreters" });
   }
   const { flagged, reason } = req.body || {};
   if (typeof flagged !== "boolean") {
@@ -232,7 +232,7 @@ export const setTranslatorFlag = asyncHandler(async (req, res) => {
     include: { translatorProfile: true },
   });
   if (!user || user.role !== "translator" || !user.translatorProfile) {
-    return res.status(404).json({ error: "Translator not found" });
+    return res.status(404).json({ error: "Interpreter not found" });
   }
 
   await prisma.translatorProfile.update({
@@ -269,14 +269,14 @@ export const setTranslatorFlag = asyncHandler(async (req, res) => {
 
 export const getTranslator = asyncHandler(async (req, res) => {
   if (!canAny(req.user, ["translators.create", "translators.manage"])) {
-    return res.status(403).json({ error: "You do not have permission to view translators" });
+    return res.status(403).json({ error: "You do not have permission to view interpreters" });
   }
   const user = await prisma.user.findUnique({
     where: { id: req.params.id },
     select: userPublicSelect,
   });
   if (!user || user.role !== "translator") {
-    return res.status(404).json({ error: "Translator not found" });
+    return res.status(404).json({ error: "Interpreter not found" });
   }
   const earnings = await getTranslatorPaySummary(user.id);
   res.json({ user: serializeUser(user), earnings });

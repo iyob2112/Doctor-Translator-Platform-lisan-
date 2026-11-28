@@ -242,10 +242,10 @@ export default function AdminDashboard() {
     try {
       await api.post("/admin/users", { ...translatorForm, role: "translator" });
       setTranslatorForm(emptyTranslator);
-      setMessage("Translator created. Give them this email and password to sign in.");
+      setMessage("Interpreter created. Give them this email and password to sign in.");
       loadBase();
     } catch (err) {
-      setError(err.response?.data?.error || "Could not create translator");
+      setError(err.response?.data?.error || "Could not create interpreter");
     }
   }
 
@@ -291,7 +291,7 @@ export default function AdminDashboard() {
       await api.patch(`/admin/translators/${id}/approval`, { status, reason });
       setRejectFor(null);
       setRejectReason("");
-      setMessage(status === "approved" ? "Translator activated" : "Translator updated");
+      setMessage(status === "approved" ? "Interpreter activated" : "Interpreter updated");
       loadBase();
     } catch (err) {
       setError(err.response?.data?.error || "Could not update approval");
@@ -302,7 +302,7 @@ export default function AdminDashboard() {
     setError("");
     try {
       await api.patch(`/admin/translators/${id}/flag`, { flagged });
-      setMessage(flagged ? "Translator flagged" : "Flag cleared");
+      setMessage(flagged ? "Interpreter flagged" : "Flag cleared");
       loadBase();
     } catch (err) {
       setError(err.response?.data?.error || "Could not update flag");
@@ -345,7 +345,7 @@ export default function AdminDashboard() {
       title={isFullAdmin(user) ? "Admin console" : "Subadmin console"}
       description={
         isFullAdmin(user)
-          ? "Create hospital logins, translators, and subadmins. Assign each person only the functions they should use."
+          ? "Create hospital logins, interpreters, and subadmins. Assign each person only the functions they should use."
           : "You can use only the functions the platform admin assigned to you."
       }
     >
@@ -437,7 +437,7 @@ export default function AdminDashboard() {
                 onChange={(e) => setFilters((f) => ({ ...f, translator_id: e.target.value }))}
                 className="select"
               >
-                <option value="">All translators</option>
+                <option value="">All interpreters</option>
                 {translators.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.fullName}

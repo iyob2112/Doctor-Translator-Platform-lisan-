@@ -58,7 +58,7 @@ export default function AdminTranslatorProfile() {
   }
 
   useEffect(() => {
-    load().catch(() => setError("Could not load translator profile"));
+    load().catch(() => setError("Could not load interpreter profile"));
   }, [id]);
 
   async function saveLanguages() {
@@ -113,7 +113,7 @@ export default function AdminTranslatorProfile() {
       <Layout title="Interpreter not found">
         <p className="text-sm text-rose-600">{error}</p>
         <Link to="/admin?tab=translators" className="btn-ghost mt-4 inline-flex">
-          Back to translators
+          Back to interpreters
         </Link>
       </Layout>
     );

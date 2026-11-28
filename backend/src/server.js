@@ -9,6 +9,8 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { attachSockets } from "./sockets/index.js";
 import { isAllowedOrigin } from "./utils/origins.js";
 import { ensureSingleActiveSubscription } from "./services/subscriptions.service.js";
+import { closeStaleSessions } from "./services/sessions.stale.js";
+import { deactivateStaleDevices } from "./services/devices.service.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import translatorRoutes from "./routes/translators.js";
@@ -84,9 +86,24 @@ server.listen(env.port, "0.0.0.0", async () => {
     if (orgIds.length) {
       console.log(`Checked active plans for ${orgIds.length} hospital(s)`);
     }
+    for (const row of orgIds) {
+      const freed = await deactivateStaleDevices(row.organizationId);
+      if (freed) {
+        console.log(`Deactivated ${freed} idle exam-room computer(s) for ${row.organizationId}`);
+      }
+    }
   } catch (err) {
     console.error("Could not enforce one active plan per hospital", err);
   }
+  try {
+    const closed = await closeStaleSessions(io);
+    if (closed) console.log(`Closed ${closed} stale session(s)`);
+  } catch (err) {
+    console.error("Could not close stale sessions", err);
+  }
+  setInterval(() => {
+    closeStaleSessions(io).catch((err) => console.error("Could not close stale sessions", err));
+  }, 60 * 1000);
   if (
     !process.env.JWT_ACCESS_SECRET ||
     !process.env.JWT_REFRESH_SECRET ||

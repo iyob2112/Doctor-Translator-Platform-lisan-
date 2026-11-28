@@ -107,11 +107,11 @@ export async function quoteOnDemandBooking({
       select: { id: true, fullName: true, role: true, isActive: true },
     });
     if (!translator || translator.role !== "translator" || !translator.isActive) {
-      throw httpError(400, "Translator is not available");
+      throw httpError(400, "Interpreter is not available");
     }
     const conflicts = await findTranslatorConflicts(translatorId, window.startsAt, window.endsAt);
     if (hasBookingConflict(conflicts, window.startsAt, window.endsAt)) {
-      throw httpError(409, "That translator is already booked for this time");
+      throw httpError(409, "That interpreter is already booked for this time");
     }
   }
 
@@ -190,7 +190,7 @@ export async function confirmPaidBooking(bookingId, db = prisma) {
       },
     });
     if (hasBookingConflict(conflicts, booking.startsAt, booking.endsAt)) {
-      throw httpError(409, "That translator is already booked for this time");
+      throw httpError(409, "That interpreter is already booked for this time");
     }
   }
   return db.booking.update({

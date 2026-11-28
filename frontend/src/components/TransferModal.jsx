@@ -13,8 +13,6 @@ export default function TransferModal({
   open,
   title = "Transfer this call",
   language,
-  reason,
-  onReason,
   onSubmit,
   onCancel,
 }) {
@@ -28,29 +26,12 @@ export default function TransferModal({
           {language ? `${language} · ` : ""}Another interpreter will be paged.
         </p>
 
-        <label className="mt-5 block">
-          <span className="label">Reason</span>
-          <select value={reason} onChange={(e) => onReason(e.target.value)} className="select mt-2">
-            <option value="">Select a reason</option>
-            {TRANSFER_REASONS.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-
         <div className="mt-6 flex gap-3">
           <button type="button" onClick={onCancel} className="btn-ghost flex-1">
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={!reason}
-            className="btn-brand flex-1"
-          >
-            Transfer
+          <button type="button" onClick={onSubmit} className="btn-brand flex-1">
+            Transfer call
             <Icon name="transfer" className="h-4 w-4" />
           </button>
         </div>

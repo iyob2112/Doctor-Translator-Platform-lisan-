@@ -50,13 +50,13 @@ export const requestTranslator = asyncHandler(async (req, res) => {
   });
   if (!session) return res.status(404).json({ error: "Session not found" });
   if (session.doctorId !== req.user.id) {
-    return res.status(403).json({ error: "Only this hospital desk can request a translator" });
+    return res.status(403).json({ error: "Only this hospital desk can request an interpreter" });
   }
   if (["completed", "cancelled"].includes(session.status)) {
     return res.status(400).json({ error: "Session is already closed" });
   }
   if (session.status === "active" && session.translatorId) {
-    return res.status(400).json({ error: "A translator is already on this session" });
+    return res.status(400).json({ error: "An interpreter is already on this session" });
   }
 
   const language = await prisma.language.findUnique({ where: { id: langId } });
@@ -99,7 +99,7 @@ export const requestTranslator = asyncHandler(async (req, res) => {
       error:
         nextPriority === "stat"
           ? "No online interpreters. Hospital and platform admins were alerted."
-          : "No online translators available for this language. Hospital and platform admins were alerted.",
+          : "No online interpreters available for this language. Hospital and platform admins were alerted.",
       session: result.session,
       unmatched: true,
     });
@@ -133,7 +133,7 @@ export const transferSession = asyncHandler(async (req, res) => {
     return res.status(403).json({ error: "Only this hospital desk or the assigned interpreter can transfer" });
   }
   if (session.status !== "active" || !session.translatorId || !session.languageId) {
-    return res.status(400).json({ error: "No active translator to transfer from" });
+    return res.status(400).json({ error: "No active interpreter to transfer from" });
   }
 
   const io = req.app.get("io");
@@ -156,7 +156,7 @@ export const transferSession = asyncHandler(async (req, res) => {
       target.translatorProfile.approvalStatus !== "approved" ||
       target.translatorProfile.flagged
     ) {
-      return res.status(400).json({ error: "Target translator is not available" });
+      return res.status(400).json({ error: "Target interpreter is not available" });
     }
     const speaks = await prisma.translatorLanguage.findFirst({
       where: {
@@ -166,7 +166,7 @@ export const transferSession = asyncHandler(async (req, res) => {
       select: { id: true },
     });
     if (!speaks) {
-      return res.status(400).json({ error: "Target translator does not speak this language" });
+      return res.status(400).json({ error: "Target interpreter does not speak this language" });
     }
     clearPagesForSession(io, session.id);
     await expireOpenRequests(session.id);
@@ -196,7 +196,7 @@ export const transferSession = asyncHandler(async (req, res) => {
     reason: reason || null,
   });
   if (!result.request) {
-    return res.status(404).json({ error: "No other online translators for this language" });
+    return res.status(404).json({ error: "No other online interpreters for this language" });
   }
 
   io.to(`session:${session.id}`).emit("session:transfer_pending", {
@@ -218,7 +218,7 @@ export const addNotes = asyncHandler(async (req, res) => {
   const session = await prisma.session.findUnique({ where: { id: req.params.id } });
   if (!session) return res.status(404).json({ error: "Session not found" });
   if (session.translatorId !== req.user.id) {
-    return res.status(403).json({ error: "Only the assigned translator can add notes" });
+    return res.status(403).json({ error: "Only the assigned interpreter can add notes" });
   }
   const data = {};
   if (notes !== undefined) data.interpreterNotes = notes || "";

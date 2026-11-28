@@ -115,7 +115,7 @@ export const updatePayoutAccount = asyncHandler(async (req, res) => {
   const profile = await prisma.translatorProfile.findUnique({
     where: { userId: req.user.id },
   });
-  if (!profile) return res.status(404).json({ error: "Translator profile not found" });
+  if (!profile) return res.status(404).json({ error: "Interpreter profile not found" });
   if (!profile.payoutMethod && !profile.payoutAccountNumber) {
     const existing = await prisma.withdrawalRequest.findFirst({
       where: { translatorId: req.user.id },
@@ -167,7 +167,7 @@ export const updateAvailability = asyncHandler(async (req, res) => {
     where: { userId: req.user.id },
   });
   if (!existing) {
-    return res.status(404).json({ error: "Translator profile not found" });
+    return res.status(404).json({ error: "Interpreter profile not found" });
   }
   if (existing.approvalStatus !== "approved") {
     return res.status(403).json({

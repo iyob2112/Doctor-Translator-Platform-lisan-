@@ -1,7 +1,7 @@
 export const ADMIN_PERMISSIONS = [
   { id: "sessions.view", label: "View sessions" },
-  { id: "translators.create", label: "Add translators" },
-  { id: "translators.manage", label: "Manage translators" },
+  { id: "translators.create", label: "Add interpreters" },
+  { id: "translators.manage", label: "Manage interpreters" },
   { id: "hospitals.manage", label: "Manage hospitals" },
   { id: "payouts.review", label: "Review payouts" },
   { id: "languages.manage", label: "Manage languages" },

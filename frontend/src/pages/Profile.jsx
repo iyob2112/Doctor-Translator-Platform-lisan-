@@ -63,7 +63,7 @@ export default function Profile() {
         }
       })
       .catch(() => {
-        if (!cancelled) setError("Could not load translator profile");
+        if (!cancelled) setError("Could not load interpreter profile");
       });
     return () => {
       cancelled = true;
@@ -123,7 +123,7 @@ export default function Profile() {
     <Layout
       eyebrow="Your account"
       title="Profile"
-      description="Update your details. Translators earn 100 Birr per hour and are paid each month on the day they started."
+      description="Update your details. Interpreters earn 100 Birr per hour and are paid each month on the day they started."
     >
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <Card>

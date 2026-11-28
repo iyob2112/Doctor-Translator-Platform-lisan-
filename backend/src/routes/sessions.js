@@ -26,7 +26,7 @@ const requestLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false },
-  message: { error: "Too many translator requests. Please wait a moment." },
+  message: { error: "Too many interpreter requests. Please wait a moment." },
 });
 
 router.get("/", listSessions);

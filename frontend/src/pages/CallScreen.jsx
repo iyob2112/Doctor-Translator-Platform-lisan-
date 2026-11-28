@@ -607,12 +607,14 @@ export default function CallScreen() {
     setDeskError("");
     try {
       await persistDesk();
-      await api.post(`/sessions/${id}/transfer`, { reason });
+      const transferReason =
+        user.role === "translator" ? reason : reason || "Provider requested transfer";
+      await api.post(`/sessions/${id}/transfer`, { reason: transferReason });
       setTransferOpen(false);
       setReason("");
       setHandingOff(true);
     } catch (err) {
-      setDeskError(err.response?.data?.error || "Could not hand off this call");
+      setDeskError(err.response?.data?.error || "Could not transfer this call");
       setHandingOff(false);
     }
   }
@@ -675,14 +677,10 @@ export default function CallScreen() {
       <div className="flex min-h-screen min-h-[100dvh] flex-col bg-white lg:flex-row">
         <TranslatorCallDesk
           session={session}
-          doctorName={doctorName}
-          onDoctorName={setDoctorName}
-          roomLabel={roomLabel}
-          onRoomLabel={setRoomLabel}
-          visitReason={visitReason}
-          onVisitReason={setVisitReason}
+          interpreterName={user.fullName || session.translator?.fullName}
           departmentName={departmentName}
           onDepartmentName={setDepartmentName}
+          departmentLocked={Boolean(session.department?.name)}
           notes={notes}
           onNotes={setNotes}
           onSave={saveNotes}
@@ -723,7 +721,7 @@ export default function CallScreen() {
     toggleCamera();
   }
 
-  const controls = (
+  const controls = ratingOpen ? null : (
     <CallControls
       phone
       muted={isDaily ? dailyMuted : muted}
@@ -846,11 +844,9 @@ export default function CallScreen() {
         {sidePanel}
 
         <TransferModal
-          open={transferOpen}
-          title="Transfer this call"
+          open={transferOpen && !ratingOpen}
+          title="Transfer call"
           language={session.language?.name}
-          reason={reason}
-          onReason={setReason}
           onSubmit={transfer}
           onCancel={() => setTransferOpen(false)}
         />
@@ -977,11 +973,9 @@ export default function CallScreen() {
       {sidePanel}
 
       <TransferModal
-        open={transferOpen}
-        title="Transfer this call"
+        open={transferOpen && !ratingOpen}
+        title="Transfer call"
         language={session.language?.name}
-        reason={reason}
-        onReason={setReason}
         onSubmit={transfer}
         onCancel={() => setTransferOpen(false)}
       />

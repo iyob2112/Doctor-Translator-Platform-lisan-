@@ -38,6 +38,7 @@ export async function registerOrTouchDevice({
   }
 
   if (enforceLimit) {
+    await deactivateStaleDevices(organizationId, { keepFingerprint: id });
     const activeCount = await prisma.device.count({
       where: { organizationId, isActive: true },
     });
@@ -86,6 +87,25 @@ export async function registerOrTouchDevice({
     });
     return { device, created: false };
   }
+}
+
+const STALE_DEVICE_MS = 24 * 60 * 60 * 1000;
+
+export async function deactivateStaleDevices(
+  organizationId,
+  { maxAgeMs = STALE_DEVICE_MS, keepFingerprint } = {}
+) {
+  const cutoff = new Date(Date.now() - maxAgeMs);
+  const result = await prisma.device.updateMany({
+    where: {
+      organizationId,
+      isActive: true,
+      lastSeenAt: { lt: cutoff },
+      ...(keepFingerprint ? { fingerprint: { not: keepFingerprint } } : {}),
+    },
+    data: { isActive: false },
+  });
+  return result.count;
 }
 
 export async function deactivateDevice(organizationId, deviceId) {
