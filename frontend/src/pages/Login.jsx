@@ -48,7 +48,12 @@ export default function Login() {
             <BrandMark size="hero" />
           </div>
           <h2 className="font-display text-2xl">Sign in</h2>
-          <p className="mt-1 text-sm text-slate-500">Staff access only.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Staff access only.{" "}
+            <Link to="/" className="font-semibold text-brand-700 hover:underline">
+              About Lisan
+            </Link>
+          </p>
 
           <label className="mt-7 block">
             <span className="label">Email</span>

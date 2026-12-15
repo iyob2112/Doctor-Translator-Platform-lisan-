@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext.jsx";
 import { homeFor } from "./roles.js";
+import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
@@ -43,6 +44,7 @@ export default function App() {
     <ForcePasswordModal />
     <ForcePayoutModal />
     <Routes>
+      <Route path="/" element={user ? <Navigate to={home} replace /> : <Landing />} />
       <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
       <Route path="/forgot-password" element={user ? <Navigate to={home} replace /> : <ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -112,7 +114,7 @@ export default function App() {
       />
       <Route path="/register" element={<Navigate to="/login" replace />} />
       <Route path="/doctor" element={<Navigate to="/hospital" replace />} />
-      <Route path="*" element={<Navigate to={user ? home : "/login"} replace />} />
+      <Route path="*" element={<Navigate to={user ? home : "/"} replace />} />
     </Routes>
     </>
   );
